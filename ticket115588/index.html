@@ -1300,6 +1300,7 @@ const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwkUMPAeoH3iY0j9epZrh
 let editId = null;
 let currentRoom = '4031';
 let _data = []; // In-memory cache, always from Sheet
+let _loaded = false; // false until the first successful Sheet load — tracker shows "…" instead of fake ✗
 
 function onRoomChange() {
   currentRoom = document.getElementById('f-room').value;
@@ -1514,6 +1515,7 @@ async function sheetLoad() {
       dateFrom: fixDate(r.dateFrom),
       dateTo: fixDate(r.dateTo)
     }));
+    _loaded = true;
     // Apply a payment-confirmation deep-link that arrived before data was ready
     if (_pendingPaid) {
       const p = _pendingPaid; _pendingPaid = null;
@@ -2010,6 +2012,8 @@ function renderTracker() {
 
       for (const svc of SVC_DEFS) {
         let status = 'notdue';
+        if (!_loaded) status = 'loading';
+        else {
         // Check if any receipt for this month has this service
         const hasService = monthReceipts.some(r => {
           if (svc.key === 'rent') return (r.rentMonths || 0) > 0 || (r.rent || 0) > 0;
@@ -2024,9 +2028,10 @@ function renderTracker() {
         } else if (!isFuture) {
           status = 'pending';
         }
-        html += `<div class="tracker-svc ${status}" title="${svc.label}">
+        }
+        html += `<div class="tracker-svc ${status==='loading'?'notdue':status}" title="${svc.label}">
           <span class="tracker-svc-icon">${svc.icon}</span>
-          <span class="tracker-svc-status">${status==='collected'?'✓':status==='pending'?'✗':'-'}</span>
+          <span class="tracker-svc-status">${status==='collected'?'✓':status==='pending'?'✗':status==='loading'?'…':'-'}</span>
         </div>`;
       }
 
